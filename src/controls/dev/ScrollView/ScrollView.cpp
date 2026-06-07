@@ -10,7 +10,9 @@
 #include "RuntimeProfiler.h"
 #include "FocusHelper.h"
 #include "RegUtil.h"
+#ifdef DBG
 #include "ScrollViewTestHooks.h"
+#endif
 #include "FrameworkUdk/Containment.h"
 
 // Bug 62255131: [2.1 Servicing] Fix use-after-free in ScrollView hide-indicators tick
