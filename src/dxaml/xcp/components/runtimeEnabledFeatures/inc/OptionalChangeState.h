@@ -27,6 +27,7 @@ namespace OptionalChangeState
     constexpr int BitIndex_OptimizeApplyStyles = 1;
     constexpr int BitIndex_DefaultStyleOptimizations = 2;
     constexpr int BitIndex_DeferContextFlyoutInit = 3;
+    constexpr int BitIndex_CollectionMoveNotifications = 5;
 
     inline bool IsOptionalChangeEnabled(int bitIndex)
     {
@@ -52,5 +53,10 @@ namespace OptionalChangeState
     inline bool IsDeferContextFlyoutInitEnabled()
     {
         return IsOptionalChangeEnabled(BitIndex_DeferContextFlyoutInit);
+    }
+
+    inline bool IsCollectionMoveNotificationsEnabled()
+    {
+        return IsOptionalChangeEnabled(BitIndex_CollectionMoveNotifications);
     }
 }
