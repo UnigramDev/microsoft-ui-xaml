@@ -130,6 +130,8 @@ namespace DirectUI
         void OpenSystemMenu(const int cursorX, const int cursorY) const noexcept;
         _Check_return_ HRESULT OnNonClientRegionButtonUp(WPARAM wParam, const int cursorX, const int cursorY);
         _Check_return_ HRESULT OnClosed();
+        bool TryEraseBackgroundForWindowTopBorder(HDC hdc, COLORREF backgroundColor);
+        _Check_return_ HRESULT OnAppWindowChanged(_In_ ixp::IAppWindow* sender, _In_ ixp::IAppWindowChangedEventArgs* args);
 
         void OnSetFocus();
         void RegisterDesktopWindowClass();
@@ -168,6 +170,9 @@ namespace DirectUI
         bool m_bMinimizedOrHidden = false;
         bool m_bInitialWindowActivation = true;
         EventRegistrationToken m_takeFocusRequestedEventToken;
+        // Subscribed on Windows 10 only; the AppWindow is held so Shutdown can unsubscribe after the HWND is gone.
+        EventRegistrationToken m_appWindowChangedToken{};
+        ctl::ComPtr<ixp::IAppWindow> m_appWindowForChangedEvent;
         GUID m_lastTakeFocusRequestCorrelationId;
         HWND m_lastFocusedWindowHandle = NULL;
         HWND m_positioningBridgeWindowHandle = NULL;
