@@ -27,6 +27,7 @@
 // validator is invalid, to short-circuit re-entrant UIA queries during XAML island teardown
 // (Watson failure 214d70ab-e364-5bdc-3116-2b589f68d0cc).
 #define WINAPPSDK_CHANGEID_62406051 62406051
+#include <algorithm>
 
 HRESULT GetCurrentDisplayName(_Out_ BSTR *outString);
 
@@ -329,11 +330,26 @@ HRESULT CUIAWindow::Init()
     }
 
     m_fInitialized = true;
+    if (auto browserHost = m_pHost->GetBrowserHost())
+    {
+        if (auto core = browserHost->GetContextInterface())
+        {
+            auto registry = core->GetUIAWindowRegistry();
+            registry->push_back(this);
+            m_uiaWindowRegistry = registry;
+        }
+    }
     return S_OK;
 }
 
 void CUIAWindow::Deinit()
 {
+    if (auto registry = m_uiaWindowRegistry.lock())
+    {
+        registry->erase(std::remove(registry->begin(), registry->end(), this), registry->end());
+    }
+    m_uiaWindowRegistry.reset();
+
     // Flush the existing events provider to avoid the memory leak
     FlushUiaBridgeEventTable();
 
