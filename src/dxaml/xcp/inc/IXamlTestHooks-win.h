@@ -364,4 +364,7 @@ DECLARE_INTERFACE_IID_(IXamlTestHooks, IXamlLoggerTestHooks, "43d4bcbd-4f02-4651
     // plus the containment gate) differs from what is currently loaded. No-op otherwise. Apply any
     // XamlOptionalChanges overrides before calling.
     IFACEMETHOD_(void, ReloadThemeResourcesIfNeeded)() = 0;
+
+    // Positive values limit texture size; zero or negative values restore the device limit.
+    IFACEMETHOD_(void, SetMaxTextureSizeOverride)(int maxTextureSize) = 0;
 };
