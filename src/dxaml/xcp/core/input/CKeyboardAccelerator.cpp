@@ -113,6 +113,7 @@ CKeyboardAccelerator::~CKeyboardAccelerator()
         delete m_pEventList;
         m_pEventList = nullptr;
     }
+    ReleaseInterface(m_scopeOwner);
 }
 
 _Check_return_
