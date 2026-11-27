@@ -23,7 +23,12 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ClCompile Include="..\gridlength.cpp"/>
+        <!-- MSVC 14.52.37025 hits C1001 in link-time code generation on this file. -->
+        <ClCompile Include="..\gridlength.cpp">
+            <WholeProgramOptimization>false</WholeProgramOptimization>
+            <!-- C4652: the precompiled header is built with /GL, and this option overrides it. -->
+            <DisableSpecificWarnings>4652;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+        </ClCompile>
         <ClCompile Include="..\griddefinitions.cpp"/>
         <ClCompile Include="..\imagesource.cpp"/>
         <ClCompile Include="..\ImageDecodeBoundsFinder.cpp"/>
