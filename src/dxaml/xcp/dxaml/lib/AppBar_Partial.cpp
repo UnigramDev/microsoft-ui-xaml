@@ -177,7 +177,8 @@ AppBar::OnUnloaded(_In_ IInspectable* /*pSender*/, _In_ xaml::IRoutedEventArgs* 
 
     if (m_Mode == AppBarMode_Floating)
     {
-        if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this))
+        // As in Page::OnUnloaded: never create a XamlRoot for a tree that has already shut down.
+        if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this, false /* createIfNotExist */))
         {
             ctl::ComPtr<IApplicationBarService> applicationBarService;
             IFC_RETURN(xamlRoot->GetApplicationBarService(applicationBarService));
