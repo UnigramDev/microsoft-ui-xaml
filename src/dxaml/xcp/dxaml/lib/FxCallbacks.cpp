@@ -895,7 +895,14 @@ namespace FxCallbacks
         { return HasDragEventArgs_GetIsDeferred() ? DirectUI::DragEventArgs::GetIsDeferred(args, isDeferred) : E_NOTIMPL; }
 
     _Check_return_ HRESULT JoltHelper_TriggerGCCollect()
-        { return DirectUI::ReferenceTrackerManager::TriggerCollection(); }
+    {
+        if (auto core = DirectUI::DXamlCore::GetCurrentNoCreate())
+        {
+            return core->RequestIdleCollection();
+        }
+
+        return DirectUI::ReferenceTrackerManager::TriggerCollection();
+    }
 
     _Check_return_ HRESULT Error_ReportUnhandledError(_In_ XUINT32 hr)
         { return AgCoreCallbacks::ReportUnhandledError(hr); }

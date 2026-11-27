@@ -476,6 +476,10 @@ namespace DirectUI
         _Check_return_ HRESULT OnAfterAppSuspend() override;
         _Check_return_ HRESULT OnBeforeAppResume() override;
 
+        // The host answers a collection request with a blocking full GC, which stalls whatever the
+        // user is doing, so the working-set check's requests wait until input has gone quiet.
+        _Check_return_ HRESULT RequestIdleCollection();
+
         void PhysicalPixelsToDips(_In_ float scale, _In_ SIZE* pSize, _Out_ wf::Rect* pRect);
         void PhysicalPixelsToDips(_In_ float scale, _In_ RECT* pRectIn, _Out_ wf::Rect* pRectOut);
         void PhysicalPixelsToDips(_In_ float scale, _In_ POINT* pPhysicalPoint, _Out_ wf::Point* pDipPoint);
@@ -877,5 +881,16 @@ namespace DirectUI
         static bool s_enableNotifyEndOfReferenceTrackingOnThread;
         static HANDLE s_diagnosticToolingEvent;
         wrl::ComPtr<msy::IDispatcherQueueController> m_dispatcherQueueController;
+
+        static _Check_return_ HRESULT OnIdleCollectionTick();
+        static _Check_return_ HRESULT CollectNow(ULONGLONG now);
+        static bool IsIdleForCollection(ULONGLONG now);
+
+        // Shared by every core: the GC it triggers is process-wide.
+        static ULONGLONG s_lastIdleCollectionTicks;
+
+        // Running while a request is pending.
+        wrl::ComPtr<msy::IDispatcherQueueTimer> m_idleCollectionTimer;
+        EventRegistrationToken m_idleCollectionTickToken = {};
     };
 }

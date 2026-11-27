@@ -1018,6 +1018,13 @@ _Check_return_ HRESULT DXamlCore::DeinitializeInstance()
         m_pControl->SetTicksEnabled(false);
     }
 
+    if (m_idleCollectionTimer)
+    {
+        IGNOREHR(m_idleCollectionTimer->Stop());
+        IGNOREHR(m_idleCollectionTimer->remove_Tick(m_idleCollectionTickToken));
+        m_idleCollectionTimer.Reset();
+    }
+
     // Shut down any drag in progress, and delete the DragDrop instance.
     DeleteDragDrop();
 
@@ -3388,6 +3395,117 @@ _Check_return_ HRESULT DXamlCore::OnAfterAppSuspend()
 
 Cleanup:
     return hr;
+}
+
+ULONGLONG DXamlCore::s_lastIdleCollectionTicks = 0;
+
+namespace
+{
+    constexpr ULONGLONG c_idleCollectionInputTimeout = 2000;
+    constexpr ULONGLONG c_idleCollectionDebounce = 500;
+    constexpr INT64 c_idleCollectionCheckInterval = 250 * 10000; // 250 ms, in 100 ns units
+
+    bool IsSystemMemoryLow()
+    {
+        static const HANDLE s_lowMemory = CreateMemoryResourceNotification(LowMemoryResourceNotification);
+
+        BOOL isLow = FALSE;
+        return s_lowMemory && QueryMemoryResourceNotification(s_lowMemory, &isLow) && isLow;
+    }
+
+    bool IsProcessInForeground()
+    {
+        DWORD processId = 0;
+        GetWindowThreadProcessId(GetForegroundWindow(), &processId);
+        return processId == GetCurrentProcessId();
+    }
+}
+
+_Check_return_ HRESULT DXamlCore::RequestIdleCollection()
+{
+    if (IsSystemMemoryLow())
+    {
+        return CollectNow(GetTickCount64());
+    }
+
+    if (!m_idleCollectionTimer)
+    {
+        auto dispatcherQueue = GetDispatcherQueueNoRef();
+        if (!dispatcherQueue)
+        {
+            return ReferenceTrackerManager::TriggerCollection();
+        }
+
+        IFC_RETURN(dispatcherQueue->CreateTimer(&m_idleCollectionTimer));
+        IFC_RETURN(m_idleCollectionTimer->put_Interval(wf::TimeSpan{ c_idleCollectionCheckInterval }));
+        IFC_RETURN(m_idleCollectionTimer->put_IsRepeating(true));
+        IFC_RETURN(m_idleCollectionTimer->add_Tick(
+            WRLHelper::MakeAgileCallback<wf::ITypedEventHandler<msy::DispatcherQueueTimer*, IInspectable*>>(
+                [](msy::IDispatcherQueueTimer*, IInspectable*) -> HRESULT
+                {
+                    return OnIdleCollectionTick();
+                }).Get(), &m_idleCollectionTickToken));
+    }
+
+    return m_idleCollectionTimer->Start();
+}
+
+_Check_return_ HRESULT DXamlCore::OnIdleCollectionTick()
+{
+    // Resolved per tick rather than captured, so a tick already queued when the core shuts down finds nothing.
+    auto core = GetCurrentNoCreate();
+    if (!core || !core->m_idleCollectionTimer)
+    {
+        return S_OK;
+    }
+
+    if (core->m_state != DXamlCore::Initialized)
+    {
+        IGNOREHR(core->m_idleCollectionTimer->Stop());
+        return S_OK;
+    }
+
+    const ULONGLONG now = GetTickCount64();
+    if (!IsSystemMemoryLow() && !IsIdleForCollection(now))
+    {
+        return S_OK;
+    }
+
+    IGNOREHR(core->m_idleCollectionTimer->Stop());
+    return CollectNow(now);
+}
+
+_Check_return_ HRESULT DXamlCore::CollectNow(ULONGLONG now)
+{
+    s_lastIdleCollectionTicks = now;
+
+    // The working-set check never looked at the result.
+    IGNOREHR(ReferenceTrackerManager::TriggerCollection());
+    return S_OK;
+}
+
+bool DXamlCore::IsIdleForCollection(ULONGLONG now)
+{
+    const ULONGLONG sinceLastCollection = now - s_lastIdleCollectionTicks;
+    if (sinceLastCollection < c_idleCollectionDebounce)
+    {
+        return false;
+    }
+
+    // Input is session-wide, so it only says the user is busy with us while we own the foreground.
+    if (!IsProcessInForeground())
+    {
+        return sinceLastCollection >= c_idleCollectionInputTimeout;
+    }
+
+    LASTINPUTINFO lastInput{ sizeof(lastInput) };
+    if (!GetLastInputInfo(&lastInput))
+    {
+        return true;
+    }
+
+    // Both are 32-bit tick counts, so the unsigned difference is right across the 49.7-day wrap.
+    return GetTickCount() - lastInput.dwTime >= c_idleCollectionInputTimeout;
 }
 
 _Check_return_ HRESULT DXamlCore::OnBeforeAppResume()
