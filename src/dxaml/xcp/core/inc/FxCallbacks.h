@@ -155,6 +155,8 @@ namespace FxCallbacks
 
     bool UIElement_ShouldPlayImplicitShowHideAnimation(_In_ CUIElement* nativeTarget);
 
+    _Check_return_ HRESULT UIElement_OnRender(_In_ CUIElement* nativeTarget);
+
     _Check_return_ HRESULT BitmapSource_SetSourceAsync(_In_ CBitmapSource* pNative, _In_ wsts::IRandomAccessStream* pStreamSource, _Outptr_ wf::IAsyncAction** ppReturnValue);
 
     _Check_return_ HRESULT FrameworkElement_MeasureOverride(_In_ CFrameworkElement* nativeTarget, _In_ XFLOAT inWidth, _In_ XFLOAT inHeight, _Out_ XFLOAT* outWidth, _Out_ XFLOAT* outHeight);

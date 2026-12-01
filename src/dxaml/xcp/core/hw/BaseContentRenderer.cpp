@@ -1705,4 +1705,21 @@ void BaseContentRenderer::DirtyElementsForNextFrame()
         CUIElement::NWSetContentDirty(element, DirtyFlags::Render);
     }
     m_dirtyElementsForNextFrameNoRef.clear();
+
+    if (!m_renderCallbacksForNextFrameNoRef.empty())
+    {
+        for (const auto& element : m_renderCallbacksForNextFrameNoRef)
+        {
+            CUIElement::NWSetSubgraphDirty(element, DirtyFlags::Render);
+        }
+
+        // CRootVisual requests no frame for a change made during a tick, and this is still in one.
+        m_renderCallbacksForNextFrameNoRef.front()->GetContext()->RequestAdditionalFrame(RequestFrameReason::PerFrameCallback);
+        m_renderCallbacksForNextFrameNoRef.clear();
+    }
+}
+
+void BaseContentRenderer::AddRenderCallbackForNextFrame(_In_ CUIElement* element)
+{
+    m_renderCallbacksForNextFrameNoRef.push_back(element);
 }

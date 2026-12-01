@@ -734,6 +734,9 @@ namespace FxCallbacks
     bool UIElement_ShouldPlayImplicitShowHideAnimation(_In_ CUIElement* nativeTarget)
         { return DirectUI::UIElement::ShouldPlayImplicitShowHideAnimation(nativeTarget); }
 
+    _Check_return_ HRESULT UIElement_OnRender(_In_ CUIElement* nativeTarget)
+        { return DirectUI::UIElement::OnRenderFromCore(nativeTarget); }
+
     _Check_return_ HRESULT BitmapSource_SetSourceAsync(_In_ CBitmapSource* pNative, _In_ wsts::IRandomAccessStream* pStreamSource,
                                                                     _Outptr_ wf::IAsyncAction** ppReturnValue)
         { return DirectUI::BitmapSource::SetSourceAsync(pNative, pStreamSource, ppReturnValue); }

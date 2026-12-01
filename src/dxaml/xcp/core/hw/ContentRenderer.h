@@ -184,6 +184,7 @@ public:
     virtual _Check_return_ HRESULT RenderShape(_In_ CShape *pShapeElement) = 0;
 
     virtual void AddDirtyElementForNextFrame(_In_ CUIElement* element) = 0;
+    virtual void AddRenderCallbackForNextFrame(_In_ CUIElement* element) = 0;
 };
 
 class StackAllocationPattern

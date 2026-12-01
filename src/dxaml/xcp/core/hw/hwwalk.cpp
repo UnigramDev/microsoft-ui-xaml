@@ -1618,6 +1618,20 @@ HWWalk::PopupRenderChild(
             UpdateLightTargets(pUIElement, myRP);
         }
 
+        // Where the walk draws a native element's content, so what the handler draws goes out with this frame. The
+        // handler must not change or dirty the tree; asking for another callback from it is deferred to the next frame.
+        // Not for a secondary LTE's walk, which leaves the tree's state alone.
+        if (pUIElement->IsRenderCallbackRequested() && pOverrideRenderData == nullptr)
+        {
+            pUIElement->ClearRenderCallbackRequest();
+            IGNOREHR(FxCallbacks::UIElement_OnRender(pUIElement));
+
+            if (pUIElement->IsRenderCallbackRequested())
+            {
+                pContentRenderer->AddRenderCallbackForNextFrame(pUIElement);
+            }
+        }
+
         // Iterate through children. This will render them if they're dirty, and update the last SpriteVisual regardless.
         IFC_RETURN(RenderChildren(pUIElement, myRP));
 

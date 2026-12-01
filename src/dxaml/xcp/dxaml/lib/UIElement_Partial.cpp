@@ -1411,6 +1411,72 @@ _Check_return_ HRESULT UIElement::GetDManipElement(
 }
 
 
+HRESULT UIElement::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
+{
+    if (InlineIsEqualGUID(iid, __uuidof(IUIElementRenderCallback)))
+    {
+        *ppObject = static_cast<IUIElementRenderCallback*>(this);
+    }
+    else
+    {
+        return UIElementGenerated::QueryInterfaceImpl(iid, ppObject);
+    }
+
+    AddRefOuter();
+    return S_OK;
+}
+
+IFACEMETHODIMP UIElement::SetRenderHandler(_In_opt_ msy::IDispatcherQueueHandler* handler)
+{
+    IFC_RETURN(CheckThread());
+
+    if (handler)
+    {
+        // The handler is state the peer must keep, or a stateless peer is released with it.
+        IFC_RETURN(MarkHasState());
+        SetPtrValue(m_tpRenderHandler, handler);
+    }
+    else
+    {
+        m_tpRenderHandler.Clear();
+        GetHandle()->ClearRenderCallbackRequest();
+    }
+
+    return S_OK;
+}
+
+IFACEMETHODIMP UIElement::InvalidateRender()
+{
+    IFC_RETURN(CheckThread());
+
+    if (!m_tpRenderHandler)
+    {
+        return E_ILLEGAL_METHOD_CALL;
+    }
+
+    GetHandle()->RequestRenderCallback();
+    return S_OK;
+}
+
+_Check_return_ HRESULT UIElement::OnRenderFromCore(_In_ CUIElement* nativeTarget)
+{
+    ctl::ComPtr<UIElement> element;
+    IFC_RETURN(DXamlCore::GetCurrent()->TryGetPeer(nativeTarget, element.ReleaseAndGetAddressOf()));
+    if (!element)
+    {
+        return S_OK;
+    }
+
+    // A local reference: the handler may clear itself.
+    ctl::ComPtr<msy::IDispatcherQueueHandler> handler = element->m_tpRenderHandler.Get();
+    if (handler)
+    {
+        IFC_RETURN(handler->Invoke());
+    }
+
+    return S_OK;
+}
+
 bool UIElement::ShouldPlayImplicitShowHideAnimation(_In_ CUIElement* nativeTarget)
 {
     ctl::ComPtr<DependencyObject> target;

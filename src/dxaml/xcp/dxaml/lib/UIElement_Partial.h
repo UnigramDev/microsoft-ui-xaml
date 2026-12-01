@@ -23,6 +23,19 @@
 
 class CRoutedEventArgs;
 
+// Private: not in the metadata, reached by QueryInterface on any UIElement.
+// InvalidateRender calls the handler set with SetRenderHandler once, from the next render walk that draws the element,
+// where the walk draws a native element's content, so what the handler draws goes out with the frame. The handler must
+// not change or dirty the tree. An element the walk culls (collapsed, transparent, clipped out) keeps the request until
+// it is drawn. Calling InvalidateRender from the handler asks for the next frame. Fails with E_ILLEGAL_METHOD_CALL while
+// no handler is set.
+MIDL_INTERFACE("46cc9b90-5222-4d98-87c1-ea6f6b179fed")
+IUIElementRenderCallback : IUnknown
+{
+    virtual HRESULT STDMETHODCALLTYPE SetRenderHandler(_In_opt_ msy::IDispatcherQueueHandler* handler) = 0;
+    virtual HRESULT STDMETHODCALLTYPE InvalidateRender() = 0;
+};
+
 namespace DirectUI
 {
     class DragVisual;
@@ -36,6 +49,7 @@ namespace DirectUI
     // UIElement is a base class for most of the objects that have visual
     // appearance and can process basic input.
     PARTIAL_CLASS(UIElement)
+        , public IUIElementRenderCallback
     {
         friend class VirtualizationInformation;
         friend class AutomaticDragHelper;
@@ -46,6 +60,14 @@ namespace DirectUI
 
             // Destroys an instance of the UIElement class.
             ~UIElement() override;
+
+            IFACEMETHOD(SetRenderHandler)(_In_opt_ msy::IDispatcherQueueHandler* handler) override;
+            IFACEMETHOD(InvalidateRender)() override;
+
+        protected:
+            HRESULT QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject) override;
+
+        public:
 
             CUIElement* GetHandle() const;
 
@@ -667,6 +689,8 @@ namespace DirectUI
 
             static bool ShouldPlayImplicitShowHideAnimation(_In_ CUIElement* nativeTarget);
 
+            static _Check_return_ HRESULT OnRenderFromCore(_In_ CUIElement* nativeTarget);
+
             // UIA callback
             static _Check_return_ HRESULT OnCreateAutomationPeer(
                 _In_ CDependencyObject* nativeTarget,
@@ -783,6 +807,7 @@ namespace DirectUI
 
         private:
             TrackerPtr<xaml_automation_peers::IAutomationPeer> m_tpAP;
+            TrackerPtr<msy::IDispatcherQueueHandler> m_tpRenderHandler;
 
             bool m_IsLocationValid;
             bool m_isGeneratedContainer;

@@ -15352,3 +15352,17 @@ xref_ptr<CDependencyObject> FindElementByName(
 }
 
 } }
+
+void CUIElement::RequestRenderCallback()
+{
+    m_isRenderCallbackRequested = TRUE;
+
+    // From a handler, which the walk calls and which can't dirty the tree: the walk sees the flag once it returns.
+    if (GetContext()->InRenderWalk())
+    {
+        return;
+    }
+
+    // The subgraph flag brings the walk down to this element without regenerating its own content.
+    NWSetSubgraphDirty(this, DirtyFlags::Render);
+}

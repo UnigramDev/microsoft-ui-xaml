@@ -134,6 +134,7 @@ public:
     DCompTreeHost* GetDCompTreeHost() const { return m_dcompTreeHostNoRef; }
 
     void AddDirtyElementForNextFrame(_In_ CUIElement* element) override;
+    void AddRenderCallbackForNextFrame(_In_ CUIElement* element) override;
     void DirtyElementsForNextFrame();
 
 protected:
@@ -238,4 +239,8 @@ protected:
     // expected to be released during the render walk, so we can use NoRef here.
     //
     std::vector<CUIElement*> m_dirtyElementsForNextFrameNoRef;
+
+    // The same, for elements whose render callback asked for another from inside the walk. Subgraph dirty rather
+    // than content dirty: the walk has to reach the element, not regenerate what it draws itself.
+    std::vector<CUIElement*> m_renderCallbacksForNextFrameNoRef;
 };

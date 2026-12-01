@@ -1783,6 +1783,12 @@ public:
 
     static void NWSetSubgraphDirty(_In_ CDependencyObject *pTarget, DirtyFlags flags);
 
+    // Asks for a render callback the next time the render walk draws this element. An element the walk culls keeps
+    // the request until it is drawn again.
+    void RequestRenderCallback();
+    bool IsRenderCallbackRequested() const { return !!m_isRenderCallbackRequested; }
+    void ClearRenderCallbackRequest() { m_isRenderCallbackRequested = FALSE; }
+
     static void NWSetTransitionTargetDirty(_In_ CDependencyObject* pTarget, DirtyFlags flags);
 
     static void NWSetHasTransformAffectingAnimationStoppedDirty(_In_ CDependencyObject *pTarget, DirtyFlags flags);
@@ -3257,6 +3263,8 @@ protected:
     // Either this element requested to be lit by setting light target IDs, or it has lights in its light collection. Either way, this element needs
     // a comp node.
     unsigned int m_isLightTargetOrHasLight : 1;
+    // Set by RequestRenderCallback, cleared when the render walk calls the handler.
+    unsigned int m_isRenderCallbackRequested : 1;
 
     // Indicates that the element is being used as the source for a RenderTargetBitmap during the rendering process.  This may be removed
     // after rendering is completed.  With RS2 and beyond, UIElement render target's need to generate their own composition visual so
