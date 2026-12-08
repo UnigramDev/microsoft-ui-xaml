@@ -655,7 +655,16 @@ public:
 
                 if (shouldTrigger)
                 {
-                    IGNOREHR(ReferenceTrackerManager::TriggerCollection());
+                    // A stable plateau is often mid-gesture (a scroll between image decodes), and the host
+                    // answers with a blocking full GC, so it waits for input to go idle like the working-set check.
+                    if (auto core = DXamlCore::GetCurrentNoCreate())
+                    {
+                        IGNOREHR(core->RequestIdleCollection());
+                    }
+                    else
+                    {
+                        IGNOREHR(ReferenceTrackerManager::TriggerCollection());
+                    }
                     s_triggerCount++;
                 }
                 s_stableFrameCount = 0;
