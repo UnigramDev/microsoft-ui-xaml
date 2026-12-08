@@ -51,4 +51,7 @@ private:
     bool m_isDisplayOn {true};
     unique_powerhpowernotify m_hOcclusion;
     HMODULE m_dcompModule = 0;
+
+    // Simulated vblanks
+    wil::unique_handle m_refreshIntervalTimer;
 };
