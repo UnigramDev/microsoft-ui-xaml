@@ -2156,7 +2156,17 @@ DXamlCore::RaiseEvent(_In_ CDependencyObject* target, _In_opt_ CEventArgs* pCore
     ctl::ComPtr<xaml::ISizeChangedEventArgs> spSizeChangedArgs;
     bool isArgsTypeExist = false;
 
-    if (target)
+    if (target && eventId == ManagedEvent::ManagedEventInheritanceContextChanged)
+    {
+        // This is raised on the old value of a property being set, and its peer may already be pending deletion. Nobody is
+        // left to be notified then, and failing would fail the set.
+        IFC(TryGetPeer(target, &spSender));
+        if (!spSender)
+        {
+            goto Cleanup;
+        }
+    }
+    else if (target)
     {
         IFC(GetPeer(target, &spSender));
     }
