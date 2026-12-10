@@ -219,7 +219,9 @@ bool CTextCore::IsTextSelectionEnabled(_In_ CDependencyObject* textControl)
     }
     else if (auto richTextBlockOverflow = do_pointer_cast<CRichTextBlockOverflow>(textControl))
     {
-        return richTextBlockOverflow->GetMaster()->IsSelectionEnabled();
+        // There is no master until a RichTextBlock links to this element.
+        CRichTextBlock* master = richTextBlockOverflow->GetMaster();
+        return master != nullptr && master->IsSelectionEnabled();
     }
     else if (textControl->OfTypeByIndex<KnownTypeIndex::RichEditBox>() ||
              textControl->OfTypeByIndex<KnownTypeIndex::TextBox>() ||
