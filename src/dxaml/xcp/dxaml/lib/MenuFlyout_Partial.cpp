@@ -140,6 +140,11 @@ _Check_return_ HRESULT MenuFlyout::ShowAtCore(
 {
     openDelayed = false;
 
+    if (!pPlacementTarget)
+    {
+        IFC_RETURN(E_INVALIDARG);
+    }
+
     if (m_openWindowed)
     {
         IFC_RETURN(SetIsWindowedPopup());
@@ -409,7 +414,7 @@ MenuFlyout::CacheInputDeviceTypeUsedToOpen(
     _In_ CUIElement *pTargetElement)
 {
     CContentRoot* contentRoot = VisualTree::GetContentRootForElement(pTargetElement);
-    m_inputDeviceTypeUsedToOpen = contentRoot->GetInputManager().GetLastInputDeviceType();
+    m_inputDeviceTypeUsedToOpen = contentRoot ? contentRoot->GetInputManager().GetLastInputDeviceType() : DirectUI::InputDeviceType::None;
 
     return S_OK;
 }

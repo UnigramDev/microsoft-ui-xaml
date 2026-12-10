@@ -1692,7 +1692,7 @@ _Check_return_ HRESULT FlyoutBase::ValidateAndSetParameters(
 
     CContentRoot* contentRoot = VisualTree::GetContentRootForElement(spPlacementTarget.AsOrNull<DependencyObject>()->GetHandle());
 
-    m_inputDeviceTypeUsedToOpen = contentRoot->GetInputManager().GetLastInputDeviceType();
+    m_inputDeviceTypeUsedToOpen = contentRoot ? contentRoot->GetInputManager().GetLastInputDeviceType() : DirectUI::InputDeviceType::None;
 
     // If the placement target isn't in the live tree, then there's nothing to anchor ourselves on.
     // In that case, we'll silently not open the flyout.
