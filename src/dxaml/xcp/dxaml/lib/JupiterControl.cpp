@@ -491,8 +491,9 @@ _Check_return_ HRESULT CJupiterControl::UpdateHdr() const
             if (device != nullptr)
             {
                 HRESULT hr = device->IsHdrOutput(monitor, &newHdr);
-                if (GraphicsUtility::IsDeviceLostError(hr))
+                if (GraphicsUtility::IsDeviceLostError(hr) || hr == DXGI_ERROR_NOT_FOUND)
                 {
+                    // There may be no adapter to enumerate while the displays are changing.
                     // Keep cached values unchanged so we may check them next time
                     return S_OK;
                 }
