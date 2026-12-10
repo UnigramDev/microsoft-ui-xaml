@@ -53,8 +53,11 @@ _Check_return_ HRESULT ContainerDrawingContext::HWRenderContent(
         TransformToRoot2DOverride transformOverride(pContentRenderer, &localTransformToRoot);
         localRP.pTransformsAndClipsToCompNode = &transformsAndClips;
 
-        ASSERT(pChild->GetDrawingContext() != NULL);
-        IFC_RETURN(pChild->GetDrawingContext()->HWRenderContent(pContentRenderer));
+        // A child has no drawing context until it is arranged.
+        if (pChild->GetDrawingContext() != NULL)
+        {
+            IFC_RETURN(pChild->GetDrawingContext()->HWRenderContent(pContentRenderer));
+        }
 
         // Increase child's y offset by the last child's height and reset
         // child transform to identity so the correct world transform is transferred to the child.
@@ -88,8 +91,10 @@ _Check_return_ HRESULT ContainerDrawingContext::D2DEnsureResources(
         childTransform.Append(m_transform);
         childTransform.Append(*pRenderTransform);
 
-        ASSERT(pChild->GetDrawingContext() != NULL);
-        IFC_RETURN(pChild->GetDrawingContext()->D2DEnsureResources(cp, &childTransform));
+        if (pChild->GetDrawingContext() != NULL)
+        {
+            IFC_RETURN(pChild->GetDrawingContext()->D2DEnsureResources(cp, &childTransform));
+        }
 
         // Increase child's y offset by the last child's height and reset
         // child transform to identity so the correct world transform is transferred to the child.
@@ -127,8 +132,10 @@ _Check_return_ HRESULT ContainerDrawingContext::D2DRenderContent(
         childTransform.Append(m_transform);
         childTransform.Append(*sharedRP.pCurrentTransform);
 
-        ASSERT(pChild->GetDrawingContext() != NULL);
-        IFC_RETURN(pChild->GetDrawingContext()->D2DRenderContent(localSharedRP, d2dRP, opacity));
+        if (pChild->GetDrawingContext() != NULL)
+        {
+            IFC_RETURN(pChild->GetDrawingContext()->D2DRenderContent(localSharedRP, d2dRP, opacity));
+        }
 
         // Increase child's y offset by the last child's height and reset
         // child transform to identity so the correct world transform is transferred to the child.
@@ -197,16 +204,16 @@ void ContainerDrawingContext::AppendForegroundHighlightInfo(
 
             XUINT32 childAdvanceCount = 0;
 
-            // At this time, child should have a drawing context.
-            ASSERT(pChild->GetDrawingContext() != NULL);
-
-            pChild->GetDrawingContext()->AppendForegroundHighlightInfo(
-                count,
-                pRectangles,
-                foregroundBrush,
-                startIndex,
-                childOffset,
-                &childAdvanceCount);
+            if (pChild->GetDrawingContext() != NULL)
+            {
+                pChild->GetDrawingContext()->AppendForegroundHighlightInfo(
+                    count,
+                    pRectangles,
+                    foregroundBrush,
+                    startIndex,
+                    childOffset,
+                    &childAdvanceCount);
+            }
 
             // Increase child's y offset by the last child's height and reset
             // child transform to identity so the correct world transform is transferred to the child.

@@ -170,6 +170,7 @@ private:
     bool m_isEmptyContentAllowed : 1;
     bool m_measureBottomless : 1;
     bool m_isMeasureBypassed : 1;
+    bool m_isArrangePending : 1;
     bool m_isArrangeBypassed : 1;
 };
 

@@ -32,6 +32,7 @@ BlockNode::BlockNode(
     m_isEmptyContentAllowed(FALSE),
     m_measureBottomless(FALSE),
     m_isMeasureBypassed(FALSE),
+    m_isArrangePending(FALSE),
     m_isArrangeBypassed(FALSE),
     m_cachedMaxLines(0),
     m_measuredLines(0)
@@ -111,6 +112,7 @@ _Check_return_ HRESULT BlockNode::Measure(
         !canBypassMeasure)
     {
         m_isMeasureInProgress = TRUE;
+        m_isArrangePending = TRUE;
 
         IFC(MeasureCore(availableSize,
                         maxLines,
@@ -129,7 +131,8 @@ Cleanup:
     // Invalidating content invalidates measure, and content dirty can be reset here.
     m_isContentDirty = FALSE;
     m_isMeasureDirty = FALSE;
-    m_isMeasureBypassed = canBypassMeasure;
+    // Measure can run more than once before Arrange, so a bypass doesn't stand for the measure before it.
+    m_isMeasureBypassed = canBypassMeasure && !m_isArrangePending;
     RRETURN(hr);
 }
 
@@ -169,6 +172,7 @@ _Check_return_ HRESULT BlockNode::Arrange(
 
 Cleanup:
     m_isArrangeDirty = FALSE;
+    m_isArrangePending = FALSE;
     m_isArrangeInProgress = FALSE;
     m_isArrangeBypassed = canBypassArrange;
     RRETURN(hr);
