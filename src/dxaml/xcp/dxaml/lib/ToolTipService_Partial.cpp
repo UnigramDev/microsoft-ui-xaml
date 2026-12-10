@@ -272,6 +272,12 @@ ToolTipService::UnregisterToolTip(
         IFC_RETURN(ToolTipServiceFactory::GetToolTipObjectStatic(pOwner, &spToolTipObject));
     }
 
+    // A Hyperlink given its ToolTip outside of the live tree was never registered.
+    if (!spToolTipObject)
+    {
+        return S_OK;
+    }
+
     spToolTipObjectConcrete = spToolTipObject.Cast<ToolTip>();
     ASSERT(spToolTipObjectConcrete);
 
