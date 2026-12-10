@@ -303,6 +303,12 @@ _Check_return_ HRESULT CHyperlink::FocusChangedEventListener(
                 CTextBlock* textObject = do_pointer_cast<CTextBlock>(pContentStartVisualParent);
                 IFC_RETURN(textObject->GetSelectionStart(selectionStart.ReleaseAndGetAddressOf()));
                 IFC_RETURN(textObject->GetSelectionEnd(selectionEnd.ReleaseAndGetAddressOf()));
+
+                // There is no selection to move when text selection is disabled.
+                if (selectionStart == nullptr || selectionEnd == nullptr)
+                {
+                    return S_OK;
+                }
                 IFC_RETURN(selectionStart->GetOffset(&selectionStartOffset));
                 IFC_RETURN(selectionEnd->GetOffset(&selectionEndOffset));
 
@@ -317,6 +323,11 @@ _Check_return_ HRESULT CHyperlink::FocusChangedEventListener(
                 CRichTextBlock* textObject = do_pointer_cast<CRichTextBlock>(pContentStartVisualParent);
                 IFC_RETURN(textObject->GetSelectionStart(selectionStart.ReleaseAndGetAddressOf()));
                 IFC_RETURN(textObject->GetSelectionEnd(selectionEnd.ReleaseAndGetAddressOf()));
+
+                if (selectionStart == nullptr || selectionEnd == nullptr)
+                {
+                    return S_OK;
+                }
                 IFC_RETURN(selectionStart->GetOffset(&selectionStartOffset));
                 IFC_RETURN(selectionEnd->GetOffset(&selectionEndOffset));
 
@@ -329,8 +340,18 @@ _Check_return_ HRESULT CHyperlink::FocusChangedEventListener(
             {
                 CRichTextBlockOverflow* textObject = do_pointer_cast<CRichTextBlockOverflow>(pContentStartVisualParent);
                 CRichTextBlock* richTextBlock = textObject->m_pMaster;
+                if (richTextBlock == nullptr)
+                {
+                    return S_OK;
+                }
+
                 IFCFAILFAST(richTextBlock->GetSelectionStart(selectionStart.ReleaseAndGetAddressOf()));
                 IFCFAILFAST(richTextBlock->GetSelectionEnd(selectionEnd.ReleaseAndGetAddressOf()));
+
+                if (selectionStart == nullptr || selectionEnd == nullptr)
+                {
+                    return S_OK;
+                }
                 IFC_RETURN(selectionStart->GetOffset(&selectionStartOffset));
                 IFC_RETURN(selectionEnd->GetOffset(&selectionEndOffset));
 
