@@ -102,7 +102,17 @@ Result::Enum PageHostedObjectRun::Format(
         if (measureElement)
         {
             XFLOAT baseline;
-            IFC(pElement->Measure(pHost->GetAvailableMeasureSize()));
+            if (pElement->IsCollapsed() && pElement->HasLayoutStorage() && !pElement->GetIsMeasureDirty())
+            {
+                // Measuring a collapsed element always invalidates its parent's measure, and lines can be formatted
+                // during Arrange, where that starts another layout pass. Its size can't have changed, so only record
+                // the constraint it has to be measured with once it becomes visible.
+                pElement->PreviousConstraint = pHost->GetAvailableMeasureSize();
+            }
+            else
+            {
+                IFC(pElement->Measure(pHost->GetAvailableMeasureSize()));
+            }
 
             // If the child doesn't fit, it will be removed from the parent RichTextBlock after Measure completes.
             // At that point, layout storage is cleared, so cache desired size to ensure a consistent
