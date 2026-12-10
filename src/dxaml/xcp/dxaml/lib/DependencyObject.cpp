@@ -2007,7 +2007,12 @@ DependencyObject::RegisterPropertyChangedCallback(_In_ const CDependencyProperty
     // See if we already have a map for the callbacks.
     if (m_pNotificationVector == nullptr)
     {
-        m_pNotificationVector.reset(new std::vector<NotificationVectorEntry>());
+        auto notificationVector = std::make_unique<std::vector<NotificationVectorEntry>>();
+        {
+            // OnReferenceTrackerWalk can be reading this on the GC thread.
+            AutoReentrantReferenceLock lock(DXamlCore::GetCurrent());
+            m_pNotificationVector = std::move(notificationVector);
+        }
         IFC(MarkHasState());
     }
 
@@ -2028,6 +2033,8 @@ DependencyObject::RegisterPropertyChangedCallback(_In_ const CDependencyProperty
     {
         IFC(ctl::make(&spSource));
         spSource->Initialize(KnownEventIndex::UnknownType_UnknownEvent, this, /* bUseEventManager */ false);
+
+        AutoReentrantReferenceLock lock(DXamlCore::GetCurrent());
         m_pNotificationVector->push_back(std::make_pair(pDP->GetIndex(), spSource));
     }
 
@@ -2057,6 +2064,10 @@ DependencyObject::UnregisterPropertyChangedCallback(_In_ const CDependencyProper
             {
                 spSource = iter->second;
                 IGNOREHR(spSource->RemoveHandler(reinterpret_cast<xaml::IDependencyPropertyChangedCallback *>(token)));
+
+                // OnReferenceTrackerWalk can be reading the vector on the GC thread. spSource keeps the event source
+                // alive past the lock.
+                AutoReentrantReferenceLock lock(DXamlCore::GetCurrent());
 
                 // If that was the last handler in the event source we can remove it
                 // from our vector
