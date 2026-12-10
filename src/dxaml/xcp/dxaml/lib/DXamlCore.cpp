@@ -4213,13 +4213,14 @@ DXamlCore::GetIsKeyboardPresent()
 {
     INT32 isKeyboardPresent = 0;
 
-    if (!m_keyboardCapabilities)
+    // This only decides whether to show keyboard accelerator text, so a failed query is answered as no keyboard.
+    if (!m_keyboardCapabilities &&
+        FAILED(wf::ActivateInstance(wrl_wrappers::HStringReference(RuntimeClass_Windows_Devices_Input_KeyboardCapabilities).Get(), m_keyboardCapabilities.ReleaseAndGetAddressOf())))
     {
-        IFCFAILFAST(wf::ActivateInstance(wrl_wrappers::HStringReference(RuntimeClass_Windows_Devices_Input_KeyboardCapabilities).Get(), m_keyboardCapabilities.ReleaseAndGetAddressOf()));
+        return false;
     }
 
-    IFCFAILFAST(m_keyboardCapabilities->get_KeyboardPresent(&isKeyboardPresent));
-    return !!isKeyboardPresent;
+    return SUCCEEDED(m_keyboardCapabilities->get_KeyboardPresent(&isKeyboardPresent)) && isKeyboardPresent;
 }
 
 #pragma region IXamlTestHooks
