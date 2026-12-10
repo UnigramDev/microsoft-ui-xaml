@@ -743,6 +743,18 @@ _Check_return_ HRESULT CPopup::Close(bool forceCloseforTreeReset)
         m_closeIsPending = TRUE;
     }
 
+    IFC_RETURN(GetContext()->GetAdjustedPopupRootForElement(this, &pPopupRoot));
+
+    // The popup must not stay in the open list if one of the steps below fails: m_fIsOpen is already cleared, so nothing
+    // would take it out of the list when its child is removed later.
+    auto removeFromOpenPopupList = wil::scope_exit([&]
+    {
+        if (pPopupRoot && !keepVisible)
+        {
+            IGNOREHR(pPopupRoot->RemoveFromOpenPopupList(this, TRUE));
+        }
+    });
+
     if (m_systemBackdrop && IsWindowed())
     {
         DirectUI::Popup* popupPeerNoRef = static_cast<DirectUI::Popup*>(GetDXamlPeer());
@@ -754,45 +766,53 @@ _Check_return_ HRESULT CPopup::Close(bool forceCloseforTreeReset)
         DiscardContentExternalBackdropLink();
     }
 
-    IFC_RETURN(GetContext()->GetAdjustedPopupRootForElement(this, &pPopupRoot));
     if (pPopupRoot)
     {
+        // The calls below can reenter RemoveChild, which clears m_pChild without closing the popup again.
+        xref_ptr<CUIElement> child(m_pChild);
+
         // normally we would get a live leave, in the case of a popup closing or opening, we do not do that.
-        CLayoutManager* pLayoutManager = VisualTree::GetLayoutManagerForElement(m_pChild);
+        CLayoutManager* pLayoutManager = child ? VisualTree::GetLayoutManagerForElement(child) : nullptr;
         if (pLayoutManager)
         {
-            IFC_RETURN(CTransition::CancelTransitions(m_pChild));  // kills currently running animations, quite likely
-            m_pChild->m_leftTreeCounter = LeftInThisTick;
+            IFC_RETURN(CTransition::CancelTransitions(child));  // kills currently running animations, quite likely
+            child->m_leftTreeCounter = LeftInThisTick;
         }
 
-        // Note: even in keepVisible scenarios, we take the child out of the popup root's child collection. That's okay,
-        // because the popup root renders and hit tests via its list of open popups, and not via its child collection.
-        //
-        // If the child has KeepVisible requirements, then this will keep it visible via CUIElementCollection.
-        IFC_RETURN(pPopupRoot->RemoveChild(m_pChild));
-
-        // set the association flag, visual link is no longer present
-        m_pChild->SetAssociated(true, nullptr /* Association owner needed only for shareable, non-parent aware DOs */);
-
-        // For windowed popups, the LTE for the Unload transition caused by the RemoveChild() will be clipped to
-        // the Jupiter window, although the popup's window's content is not clipped. This causes an ugly flicker
-        // where the clipped LTE is drawn followed by the unclipped popup window's content. Fix this by canceling
-        // the Unload transition.
-        if (IsWindowed())
+        if (child)
         {
-            IFC_RETURN(CTransition::CancelTransitions(m_pChild));
+            // Note: even in keepVisible scenarios, we take the child out of the popup root's child collection. That's okay,
+            // because the popup root renders and hit tests via its list of open popups, and not via its child collection.
+            //
+            // If the child has KeepVisible requirements, then this will keep it visible via CUIElementCollection.
+            IFC_RETURN(pPopupRoot->RemoveChild(child));
+
+            // set the association flag, visual link is no longer present
+            if (child.get() == m_pChild)
+            {
+                child->SetAssociated(true, nullptr /* Association owner needed only for shareable, non-parent aware DOs */);
+            }
+
+            // For windowed popups, the LTE for the Unload transition caused by the RemoveChild() will be clipped to
+            // the Jupiter window, although the popup's window's content is not clipped. This causes an ugly flicker
+            // where the clipped LTE is drawn followed by the unclipped popup window's content. Fix this by canceling
+            // the Unload transition.
+            if (IsWindowed())
+            {
+                IFC_RETURN(CTransition::CancelTransitions(child));
+            }
         }
 
         // RemoveFromOpenPopupList() will release the last reference to this Popup and will unpeg its managed peer.
         // This will cause problems if there are unloading transitions, since render walk will call GetLogicalParentNoRef()
         // on the child which will return an invalid pointer to this popup.
         // Thus, we need to keep this popup alive until the child finishes unloading.
-        if (!keepVisible)
+        if (!keepVisible && child)
         {
             pChildrenCollection = static_cast<CUIElementCollection*>(pPopupRoot->GetChildren());
-            if (pChildrenCollection && pChildrenCollection->IsUnloadingElement(m_pChild))
+            if (pChildrenCollection && pChildrenCollection->IsUnloadingElement(child))
             {
-                UnloadCleanup* pRemoveLogicToExecute = pChildrenCollection->m_pUnloadingStorage->Get(m_pChild);
+                UnloadCleanup* pRemoveLogicToExecute = pChildrenCollection->m_pUnloadingStorage->Get(child);
 
                 *pRemoveLogicToExecute = (UnloadCleanup) (*pRemoveLogicToExecute | UC_ReleaseParentPopup);
                 IFC_RETURN(PegManagedPeer());
@@ -812,6 +832,7 @@ _Check_return_ HRESULT CPopup::Close(bool forceCloseforTreeReset)
         }
         else
         {
+            removeFromOpenPopupList.release();
             IFC_RETURN(pPopupRoot->RemoveFromOpenPopupList(this, TRUE));
         }
 
@@ -963,6 +984,7 @@ _Check_return_ HRESULT CPopup::Close(bool forceCloseforTreeReset)
     // CUIElement::OnCreateAutomationPeer() that shouldn't be referenced from other AutomationPeer.
     // The below calling SetAPParent(null) ensures the disconnect the relationship between PopupAutomationPeer
     // and Popup child's AutomationPeer when Popup is closed.
+    if (m_pChild)
     {
         auto pChildAP = m_pChild->GetAutomationPeer();
 
@@ -4328,7 +4350,7 @@ _Check_return_ HRESULT CPopupRoot::MeasureOverride(_In_ XSIZEF availableSize, _O
     while (pNode)
     {
         CPopup* pPopup = pNode->m_pData;
-        if (!pPopup->IsUnloading())
+        if (!pPopup->IsUnloading() && pPopup->m_pChild)
         {
             if (pPopup->m_overlayElement != nullptr)
             {
@@ -4399,7 +4421,7 @@ _Check_return_ HRESULT CPopupRoot::ArrangeOverride(_In_ XSIZEF finalSize, _Out_ 
     while (pNode)
     {
         CPopup* pPopup = pNode->m_pData;
-        if (!pPopup->IsUnloading())
+        if (!pPopup->IsUnloading() && pPopup->m_pChild)
         {
             CUIElement* pChild = pPopup->m_pChild;
 
