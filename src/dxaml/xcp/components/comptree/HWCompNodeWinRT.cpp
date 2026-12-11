@@ -197,6 +197,7 @@ HWCompTreeNodeWinRT::~HWCompTreeNodeWinRT()
         CleanupHandInVisual();
         CleanupDManipHitTestVisual();
         CleanupChildLinks();
+        CleanupBottomClipVisuals();
         CleanupContentVisual();
     }
 }
@@ -550,6 +551,60 @@ void HWCompTreeNodeWinRT::CleanupBottomClipVisual(int visualID)
 
         // We're finished with all reparenting, release the visual.
         m_bottomClipVisuals[visualID] = nullptr;
+    }
+}
+
+// The hand off visual is preserved after the comp node is deleted, with whatever is still under it. The next comp node
+// would move these visuals under its own, so that they'd pile up every time the comp node is recreated.
+// This has to come after everything that uses them to find its parent.
+void HWCompTreeNodeWinRT::CleanupBottomClipVisuals()
+{
+    WUComp::IVisual* bottomMostVisual = GetBottomMostNonContentVisual();
+    if (bottomMostVisual == m_primaryVisual.Get())
+    {
+        return;
+    }
+
+    auto pUIElementPeer = m_pUIElementPeerWeakRef.lock();
+    if (!pUIElementPeer || !IsUsingHandOffVisual(*pUIElementPeer))
+    {
+        return;
+    }
+
+    // During shutdown we might find no child collection due to the CompositionContent already closing down the entire tree.
+    xref_ptr<WUComp::IVisualCollection> childCollection;
+    GetVisualCollectionFromWUCSpineVisual(m_primaryVisual.Get(), childCollection.ReleaseAndGetAddressOf());
+    if (childCollection == nullptr)
+    {
+        return;
+    }
+
+    // Anything left belongs to the app, which can add its own children to the hand off visual.
+    ReparentVisualChildrenHelper(bottomMostVisual /* oldParent */, m_primaryVisual.Get() /* newParent */);
+
+    for (int i = 0; i < BOTTOMCLIP_Capacity; i++)
+    {
+        if (m_bottomClipVisuals[i] != nullptr)
+        {
+            // Removing the topmost one removes the others, which are under it. Ask for its parent, since another comp node
+            // sharing the hand off visual would have moved it under its own visuals.
+            wrl::ComPtr<WUComp::IContainerVisual> parentVisual;
+            IFCFAILFAST(m_bottomClipVisuals[i]->get_Parent(&parentVisual));
+
+            if (parentVisual != nullptr)
+            {
+                wrl::ComPtr<WUComp::IVisualCollection> siblings;
+                IFCFAILFAST(parentVisual->get_Children(&siblings));
+                IFCFAILFAST_ALLOW_INVALIDARG(siblings->Remove(m_bottomClipVisuals[i].Get()));
+            }
+
+            break;
+        }
+    }
+
+    for (int i = 0; i < BOTTOMCLIP_Capacity; i++)
+    {
+        m_bottomClipVisuals[i] = nullptr;
     }
 }
 
