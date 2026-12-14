@@ -1126,6 +1126,12 @@ _Check_return_
             if (shouldResetFocus)
             {
                 IFC(SetFocusedItem(-1, FALSE /*shouldScrollIntoView*/));
+
+                // SetFocusedItem(-1) leaves m_lastFocusedIndex alone, and tabbing back in scrolls to it.
+                if (GetLastFocusedIndex() >= nNewItemCount)
+                {
+                    SetLastFocusedIndex(0);
+                }
             }
         }
         break;
@@ -1391,7 +1397,7 @@ _Check_return_ HRESULT
             // If focus moved outside the selector, m_focusedIndex will be -1 and will not match the removed item index.
             // However, m_lastFocusedIndex could end up going outside the data range now - so make sure that we clamp it back.
             // This can happen if there is a context menu on the item, that deletes the item.
-            else if (focusedIndex == -1 && itemsCount > 0 && GetLastFocusedIndex() >= static_cast<int>(itemsCount))
+            else if (focusedIndex == -1 && GetLastFocusedIndex() >= itemsCount)
             {
                 SetLastFocusedIndex(0);
             }
