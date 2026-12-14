@@ -549,9 +549,7 @@ Page::OnUnloaded(
     _In_ IInspectable* pSender,
     _In_ IRoutedEventArgs* pArgs)
 {
-    // Unloaded is raised after a closing window's island has shut down its visual tree. Creating a
-    // XamlRoot there would peg one to the dead tree for good, and a new one has nothing to unregister.
-    if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this, false /* createIfNotExist */))
+    if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this))
     {
         xamlRoot->GetLayoutBoundsHelperNoRef()->RemoveLayoutBoundsChangedCallback(&m_tokLayoutBoundsChanged);
     }
