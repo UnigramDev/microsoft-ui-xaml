@@ -7186,7 +7186,7 @@ void
 CUIElement::GetStoredHandOffVisual(_Outptr_result_maybenull_ WUComp::IVisual** ppHandOffVisual)
 {
     Microsoft::WRL::ComPtr<WUComp::IVisual> handOffVisual;
-    auto handOffVisualDataMap = GetDCompTreeHost()->GetHandOffVisualDataMap();
+    auto& handOffVisualDataMap = GetDCompTreeHost()->GetHandOffVisualDataMap();
 
     auto entry = handOffVisualDataMap.find(this);
     if (entry != handOffVisualDataMap.end())
@@ -7269,7 +7269,7 @@ void CUIElement::StopHandOffVisualCaching()
 void CUIElement::GetStoredHandInVisual(_Outptr_result_maybenull_ WUComp::IVisual** ppChildVisual)
 {
     Microsoft::WRL::ComPtr<WUComp::IVisual> handInVisual;
-    auto handInVisualsMap = GetDCompTreeHost()->GetHandInVisualsMap();
+    auto& handInVisualsMap = GetDCompTreeHost()->GetHandInVisualsMap();
 
     auto entry = handInVisualsMap.find(this);
     if (entry != handInVisualsMap.end())
