@@ -1004,7 +1004,7 @@ HRESULT FontFallbackWrapper::MapCharacters(
             static_cast<DWRITE_FONT_STRETCH>(baseStretch));
 
         IFC_RETURN(m_fontFallback->MapCharacters(
-            &textAnalysisSourceProxy,
+            proxy.Get(),
             textPosition,
             textLength,
             DWriteFontCollection::GetInternalCollection(pBaseFontCollection),
