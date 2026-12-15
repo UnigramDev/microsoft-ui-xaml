@@ -373,7 +373,8 @@ _Check_return_ HRESULT ParagraphTextSource::IsInSurrogateCRLF(
         pInlines = pTextBlock->m_pInlines;
     }
 
-    if (pInlines != nullptr)
+    // An empty collection has no positions, but its paragraph still has two.
+    if (pInlines != nullptr && !pInlines->empty())
     {
         IFC_RETURN(ParagraphTextSource::IsInSurrogateCRLF(pInlines, characterIndex, pIsInSurrogateCRLF));
     }
