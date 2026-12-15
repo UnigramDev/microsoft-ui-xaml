@@ -220,11 +220,12 @@ _Check_return_ HRESULT ParagraphNode::IsAtInsertionPosition(
         // Line has clusters, we need to format it and do a more detailed check.
         pTextLine = lineMetrics.Line;
 
-        if (pTextLine == NULL)
+        // Collapsed lines don't support caret navigation, so a trimmed line is queried as it was before trimming.
+        if (pTextLine == NULL || pTextLine->HasCollapsed())
         {
             IFC(FormatLineAtIndex(
                     lineIndex,
-                    BlockLayoutHelpers::GetTextTrimming(m_pBlockLayoutEngine->GetOwner()),
+                    DirectUI::TextTrimming::None,
                     lineMetrics.Rect.Width,
                     &pTextFormatter,
                     &pParagraphProperties,
