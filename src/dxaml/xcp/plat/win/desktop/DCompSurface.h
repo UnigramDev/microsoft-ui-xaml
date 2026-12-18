@@ -144,6 +144,8 @@ public:
 
     bool IsDiscarded();
 
+    CD3D11Device* GetDevice() const { return m_d3dDevice.get(); }
+
     bool IsVirtual();
     UINT32 GetAtlasGroup() const { return m_atlasGroup; }
 
