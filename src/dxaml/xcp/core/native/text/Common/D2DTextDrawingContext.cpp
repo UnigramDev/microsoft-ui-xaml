@@ -37,6 +37,13 @@
 
 #define SWAP(Type, a, b) {Type temp = a; a = b; b = temp;}
 
+static bool IsFontFileError(HRESULT hr)
+{
+    return hr == DWRITE_E_FILENOTFOUND
+        || hr == DWRITE_E_FILEACCESS
+        || hr == DWRITE_E_FILEFORMAT;
+}
+
 // Large, but not too large or the PrintRT doesn't render anything
 #define PRINTRT_FLOATMAX 1e7F
 
@@ -1878,14 +1885,40 @@ D2DTextDrawingContext::HWBuildGlyphRunTextures(
             XRECTF_RB glyphRunBounds;
             CMILMatrix glyphRunRealizationTransform;
 
-            IFC_RETURN(GetGlyphRunTransformAndBounds(
+            const HRESULT boundsHR = GetGlyphRunTransformAndBounds(
                 pSharedD2DDeviceContextNoRef,
                 pGlyphRunDataNoRef,
                 pRealizationTransform,
                 true, // snapToPixel
                 glyphRunRealizationTransform,
                 glyphRunBounds
-                ));
+                );
+
+            // Layout reads a system font from the font cache, and its file is first opened when a glyph
+            // the cache lacks is drawn. A font removed or replaced since then fails here, and the render
+            // walk fails fast on anything but device lost: leave the run out of every batch instead.
+            if (IsFontFileError(boundsHR))
+            {
+                IFC_RETURN(HWBuildGlyphRunTexture(
+                    pHWRenderParams,
+                    pRealizationTransform,
+                    batchGlyphRunsBounds,
+                    batchGlyphRunStartIndex,
+                    batchGlyphRunCount
+                    ));
+
+                EmptyRectF(&pGlyphRunDataNoRef->GlyphRunRealizationBounds);
+                pGlyphRunDataNoRef->GlyphRunRealizationTransform.SetToIdentity();
+
+                batchGlyphRunStartIndex = i + 1;
+                batchGlyphRunCount = 0;
+                EmptyRectF(&batchGlyphRunsBounds);
+                pBatchBrushNoRef = nullptr;
+                batchGlyphImageFormat = DWRITE_GLYPH_IMAGE_FORMATS_NONE;
+                continue;
+            }
+
+            IFC_RETURN(boundsHR);
 
             pGlyphRunDataNoRef->GlyphRunRealizationBounds = ToXRectF(glyphRunBounds);
             pGlyphRunDataNoRef->GlyphRunRealizationTransform = glyphRunRealizationTransform;
