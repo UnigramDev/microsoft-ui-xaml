@@ -463,8 +463,10 @@ void DCompPropertyChangedListener::UpdateClip(_In_ CUIElement* uiElement)
             m_clipInsets.top,
 
             // Positive insets make the clip smaller. Subtract the insets from the clip's size.
-            m_size.X - m_clipInsets.left - m_clipInsets.right,
-            m_size.Y - m_clipInsets.top - m_clipInsets.bottom};
+            // Insets larger than the visual clip everything out. A negative width or height would turn the
+            // clip into a concave polygon, which HitTestPolygon rejects and TransformToOuter fails fast on.
+            std::max(0.0f, m_size.X - m_clipInsets.left - m_clipInsets.right),
+            std::max(0.0f, m_size.Y - m_clipInsets.top - m_clipInsets.bottom)};
 
         uiElement->SetHandOffVisualClip(clip);
     }
