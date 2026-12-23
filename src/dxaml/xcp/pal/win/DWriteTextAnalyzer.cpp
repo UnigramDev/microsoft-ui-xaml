@@ -8,6 +8,10 @@
 #include "DWriteFontCollection.h"
 #include <TextAnalysis.h>
 
+// Not an HRESULT: the shaper's own error, which DirectWrite returns as it is when the file of a font
+// face can't be read, whatever the file error was.
+static const HRESULT c_shapingFailed = static_cast<HRESULT>(-1000);
+
 //---------------------------------------------------------------------------
 //
 //  TextAnalysisSinkProxy
@@ -541,6 +545,44 @@ Cleanup:
 
 //---------------------------------------------------------------------------
 //
+//  Maps every code point to the missing glyph, in a cluster of its own.
+//  Never needs more than textLength glyphs.
+//
+//---------------------------------------------------------------------------
+static XUINT32 GetPlaceholderGlyphs(
+    _In_reads_(textLength) WCHAR const *pTextString,
+    _In_ XUINT32 textLength,
+    _Out_writes_(textLength) XUINT16 *pClusterMap,
+    _Out_writes_(textLength) PALText::ShapingTextProperties *pTextProps,
+    _Out_writes_to_(textLength, return) XUINT16 *pGlyphIndices,
+    _Out_writes_to_(textLength, return) PALText::ShapingGlyphProperties *pGlyphProps
+    )
+{
+    XUINT32 glyphCount = 0;
+
+    for (XUINT32 i = 0; i < textLength; i++)
+    {
+        const bool isSecondOfPair = i > 0 && IS_SURROGATE_PAIR(pTextString[i - 1], pTextString[i]);
+
+        if (!isSecondOfPair)
+        {
+            pGlyphIndices[glyphCount] = 0;
+            pGlyphProps[glyphCount] = {};
+            pGlyphProps[glyphCount].Justification = 2;   // SCRIPT_JUSTIFY_CHARACTER
+            pGlyphProps[glyphCount].IsClusterStart = TRUE;
+            glyphCount++;
+        }
+
+        pClusterMap[i] = static_cast<XUINT16>(glyphCount - 1);
+        pTextProps[i] = {};
+        pTextProps[i].IsShapedAlone = !isSecondOfPair;
+    }
+
+    return glyphCount;
+}
+
+//---------------------------------------------------------------------------
+//
 //  Member:
 //      DWriteFontAndScriptServices::GetGlyphs
 //
@@ -610,6 +652,15 @@ HRESULT DWriteTextAnalyzer::GetGlyphs(
         if (SUCCEEDED(hr))
             break;
 
+        // Layout must survive a font removed or replaced while the app runs: an error here fails the
+        // whole frame. The text keeps its place, and the renderer leaves the glyph run out.
+        if (hr == c_shapingFailed)
+        {
+            actualGlyphCount = GetPlaceholderGlyphs(pTextString, textLength, pClusterMap, pTextProps, pGlyphIndices, pGlyphProps);
+            hr = S_OK;
+            break;
+        }
+
         if (hr != E_NOT_SUFFICIENT_BUFFER || shapingTriesleft == 0)
         {
             IFC(hr);
@@ -659,7 +710,7 @@ HRESULT DWriteTextAnalyzer::GetGlyphPlacements(
 {
     DWriteFontFace *pDWriteFontFace = reinterpret_cast<DWriteFontFace*>(pFontFace);
 
-    return m_pDWriteTextAnalyzer->GetGlyphPlacements(
+    const HRESULT hr = m_pDWriteTextAnalyzer->GetGlyphPlacements(
         pTextString,
         pClusterMap,
         reinterpret_cast<DWRITE_SHAPING_TEXT_PROPERTIES*>(pTextProps),
@@ -678,6 +729,20 @@ HRESULT DWriteTextAnalyzer::GetGlyphPlacements(
         featureRanges,
         pGlyphAdvances,
         reinterpret_cast<DWRITE_GLYPH_OFFSET*>(pGlyphOffsets));
+
+    // See GetGlyphs. The advances can't come from the font either.
+    if (hr == c_shapingFailed)
+    {
+        for (XUINT32 i = 0; i < glyphCount; i++)
+        {
+            pGlyphAdvances[i] = fontEmSize / 2;
+            pGlyphOffsets[i] = {};
+        }
+
+        return S_OK;
+    }
+
+    return hr;
 }
 
 //---------------------------------------------------------------------------

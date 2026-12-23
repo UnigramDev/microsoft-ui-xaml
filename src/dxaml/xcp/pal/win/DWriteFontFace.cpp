@@ -5,6 +5,13 @@
 #include "DWriteFontFace.h"
 #include "DWriteFontFamily.h"
 
+bool IsFontFileError(HRESULT hr)
+{
+    return hr == DWRITE_E_FILENOTFOUND
+        || hr == DWRITE_E_FILEACCESS
+        || hr == DWRITE_E_FILEFORMAT;
+}
+
 //---------------------------------------------------------------------------
 //
 //  Initializes a new instance of the DWriteFontFace class.
@@ -146,6 +153,18 @@ XUINT16 DWriteFontFace::GetGlyphCount()
 
 //---------------------------------------------------------------------------
 //
+//  The advance of a glyph whose own can't be read, in font design units.
+//
+//---------------------------------------------------------------------------
+XUINT16 DWriteFontFace::GetPlaceholderAdvance()
+{
+    DWRITE_FONT_METRICS metrics;
+    m_pDWriteFontFace->GetMetrics(&metrics);
+    return metrics.designUnitsPerEm / 2;
+}
+
+//---------------------------------------------------------------------------
+//
 //  Obtains ideal glyph metrics in font design units.
 //
 //---------------------------------------------------------------------------
@@ -156,10 +175,25 @@ HRESULT DWriteFontFace::GetDesignGlyphMetrics(
         _In_ bool isSideways
         )
 {
-    return m_pDWriteFontFace->GetDesignGlyphMetrics(pGlyphIndices,
+    const HRESULT hr = m_pDWriteFontFace->GetDesignGlyphMetrics(pGlyphIndices,
         glyphCount,
         reinterpret_cast<DWRITE_GLYPH_METRICS*>(pGlyphMetrics),
         isSideways);
+
+    // Layout must survive a font whose file is gone: see DWriteTextAnalyzer::GetGlyphs.
+    if (IsFontFileError(hr))
+    {
+        const XUINT32 advance = GetPlaceholderAdvance();
+        for (XUINT32 i = 0; i < glyphCount; i++)
+        {
+            pGlyphMetrics[i] = {};
+            pGlyphMetrics[i].AdvanceWidth = advance;
+        }
+
+        return S_OK;
+    }
+
+    return hr;
 }
 
 //---------------------------------------------------------------------------
@@ -174,7 +208,15 @@ HRESULT DWriteFontFace::GetGlyphIndices(
     _Out_writes_(codePointCount) XUINT16 *pGlyphIndices
     )
 {
-    return m_pDWriteFontFace->GetGlyphIndices(pCodePoints, codePointCount, pGlyphIndices);
+    const HRESULT hr = m_pDWriteFontFace->GetGlyphIndices(pCodePoints, codePointCount, pGlyphIndices);
+
+    if (IsFontFileError(hr))
+    {
+        memset(pGlyphIndices, 0, codePointCount * sizeof(*pGlyphIndices));
+        return S_OK;
+    }
+
+    return hr;
 }
 
 //---------------------------------------------------------------------------
@@ -218,7 +260,20 @@ HRESULT DWriteFontFace::GetDesignGlyphAdvances(
     HRESULT hr = S_OK;
     DWRITE_GLYPH_METRICS *pDWriteGlyphMetrics = NULL;
 
-    IFC(m_pDWriteFontFace->GetDesignGlyphAdvances(glyphCount, pGlyphIndices, pGlyphAdvances, isSideways));
+    hr = m_pDWriteFontFace->GetDesignGlyphAdvances(glyphCount, pGlyphIndices, pGlyphAdvances, isSideways);
+
+    if (IsFontFileError(hr))
+    {
+        const XINT32 advance = GetPlaceholderAdvance();
+        for (XUINT32 i = 0; i < glyphCount; i++)
+        {
+            pGlyphAdvances[i] = advance;
+        }
+
+        hr = S_OK;
+    }
+
+    IFC(hr);
 
 Cleanup:
     delete[] pDWriteGlyphMetrics;

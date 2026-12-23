@@ -9,6 +9,9 @@
 class DWriteFontFamily;
 interface IDWriteFontFace4;
 
+// A font removed or replaced while the app runs: the face stays valid, but reading from it fails.
+bool IsFontFileError(HRESULT hr);
+
 //---------------------------------------------------------------------------
 //
 //  DWriteFontFace
@@ -127,6 +130,7 @@ public:
     HRESULT GetFontFamilyNames(_Outptr_ IDWriteLocalizedStrings **ppDWriteLocalizedStrings) const;
 
 private:
+    XUINT16 GetPlaceholderAdvance();
 
     // DWrite's peer associated with this object.
     IDWriteFontFace4 *m_pDWriteFontFace = nullptr;

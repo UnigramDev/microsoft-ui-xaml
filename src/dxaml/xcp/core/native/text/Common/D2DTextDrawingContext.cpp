@@ -37,13 +37,6 @@
 
 #define SWAP(Type, a, b) {Type temp = a; a = b; b = temp;}
 
-static bool IsFontFileError(HRESULT hr)
-{
-    return hr == DWRITE_E_FILENOTFOUND
-        || hr == DWRITE_E_FILEACCESS
-        || hr == DWRITE_E_FILEFORMAT;
-}
-
 // Large, but not too large or the PrintRT doesn't render anything
 #define PRINTRT_FLOATMAX 1e7F
 

@@ -6,6 +6,12 @@
 #include "DWriteFontFace.h"
 #include "DWriteFontAndScriptServices.h"
 
+// Callers fall back to another font for a remote one, which a font whose file is gone needs too.
+static bool IsFontUnavailable(HRESULT hr)
+{
+    return hr == DWRITE_E_REMOTEFONT || IsFontFileError(hr);
+}
+
 //---------------------------------------------------------------------------
 //
 //  Initializes a new instance of the DWriteFontFamily class.
@@ -62,13 +68,13 @@ HRESULT DWriteFontFamily::LookupNominalFontFace(
 
         // We don't error on DWRITE_E_REMOTEFONT since it can happen for downloadable fonts and
         // we do not want to trigger the unexpected error handling in IFC.
-        if (hr == DWRITE_E_REMOTEFONT) return hr;
+        if (IsFontUnavailable(hr)) return DWRITE_E_REMOTEFONT;
         IFC_RETURN(hr);
         if (matchingFonts->GetFontCount() == 0) return S_OK;
 
         Microsoft::WRL::ComPtr<IDWriteFont> font3;
         hr = matchingFonts->GetFont(0, font3.ReleaseAndGetAddressOf());
-        if (hr == DWRITE_E_REMOTEFONT) return hr;
+        if (IsFontUnavailable(hr)) return DWRITE_E_REMOTEFONT;
         IFC_RETURN(hr);
         IFC_RETURN(font3.As(&font));
     }
@@ -81,12 +87,12 @@ HRESULT DWriteFontFamily::LookupNominalFontFace(
 
         // Explicitly handle this particular error because it can happen for downloadable fonts,
         // and we do not want to trigger the unexpected error handling callback of IFC.
-        if (hr == DWRITE_E_REMOTEFONT) return hr;
+        if (IsFontUnavailable(hr)) return DWRITE_E_REMOTEFONT;
         IFC_RETURN(hr);
     }
 
     hr = font->CreateFontFace(fontFace.ReleaseAndGetAddressOf());
-    if (hr == DWRITE_E_REMOTEFONT) return hr;
+    if (IsFontUnavailable(hr)) return DWRITE_E_REMOTEFONT;
     IFC_RETURN(hr);
 
     *ppFontFace = new DWriteFontFace(fontFace.Get(), this);
