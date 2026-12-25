@@ -1819,6 +1819,10 @@ _Check_return_ HRESULT CTextBlock::ArrangeOverride(
                 {
                     IFC_RETURN(m_pTextLayout->SetMaxWidth(finalSize.width - m_padding.left - m_padding.right));
                 }
+                else
+                {
+                    m_redrawForArrange = true;  // Force redraw during render pass
+                }
 
                 DWRITE_TEXT_METRICS m = {};
                 const bool hasMetrics = SUCCEEDED(m_pTextLayout->GetMetrics(&m));
