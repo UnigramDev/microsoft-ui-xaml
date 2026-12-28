@@ -30,6 +30,7 @@ _Check_return_ HRESULT CConnectedAnimationRoot::RemoveConnectedAnimationVisual(_
 
     // Remove() will return E_INVALIDARG if the visual was not in the collection.
     // That's not a fatal error, so we'll ignore it if so - that's just a no-op.
+    // The same goes for RO_E_CLOSED: a closed visual is no longer in anything.
     HRESULT hr = childCollection->Remove(animationVisual);
 
     if (SUCCEEDED(hr))
@@ -38,7 +39,7 @@ _Check_return_ HRESULT CConnectedAnimationRoot::RemoveConnectedAnimationVisual(_
             reinterpret_cast<XUINT64>(animationVisual)
         );
     }
-    else if (hr != E_INVALIDARG)
+    else if (hr != E_INVALIDARG && hr != RO_E_CLOSED)
     {
         IFC_RETURN(hr);
     }
