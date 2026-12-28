@@ -3928,6 +3928,13 @@ _Check_return_ HRESULT LayoutTransitionElement_Destroy(
 
     IFCPTR_RETURN(pCore);
 
+    // Absolutely positioned LTEs may have been removed from the tree already if their target left the tree.
+    // Don't try removing them again.
+    if (pTransitionElement && pTransitionElement->GetParentInternal(false) == nullptr)
+    {
+        return S_OK;
+    }
+
     if (pParentElement)
     {
         layerNoRef = pParentElement->GetLocalTransitionRoot(true);
