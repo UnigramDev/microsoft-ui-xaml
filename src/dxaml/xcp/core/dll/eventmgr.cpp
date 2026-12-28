@@ -1447,29 +1447,34 @@ void CEventManager::RaiseRoutedEventTunnelling(
 {
     ASSERT(pArgs != nullptr);
 
-    m_topDownPathToSource.reserve(50);
+    // A handler can pump messages and raise another tunnelling event before this one is done, so the path is taken
+    // out of the member while it's walked. Only the buffer is given back, to be used again by the next event.
+    std::vector<xref_ptr<CUIElement>> topDownPathToSource;
+    topDownPathToSource.swap(m_topDownPathToSource);
+    topDownPathToSource.reserve(50);
 
     CDependencyObject *pVisual = pSource;
     bool bPegged = false;
 
-    auto scopeGuard = wil::scope_exit([this, pArgs, &bPegged]
+    auto scopeGuard = wil::scope_exit([this, pArgs, &bPegged, &topDownPathToSource]
     {
         if (bPegged)
         {
             pArgs->UnpegManagedPeerForRoutedEventArgs();
         }
 
-        this->m_topDownPathToSource.clear();
+        topDownPathToSource.clear();
+        this->m_topDownPathToSource.swap(topDownPathToSource);
     });
 
     while (pVisual)
     {
         xref_ptr<CUIElement> pUIE(do_pointer_cast<CUIElement>(pVisual));
 
-        // Since Tunnelling events are only defined on UIElements, only add these to the m_topDownPathToSource
+        // Since Tunnelling events are only defined on UIElements, only add these to the topDownPathToSource
         if (pUIE)
         {
-            m_topDownPathToSource.push_back(pUIE);
+            topDownPathToSource.push_back(pUIE);
         }
 
         CDependencyObject* parentVisual = nullptr;
@@ -1483,7 +1488,7 @@ void CEventManager::RaiseRoutedEventTunnelling(
 
     if (bPegged)
     {
-        for (auto it = m_topDownPathToSource.rbegin(); it != m_topDownPathToSource.rend(); ++it)
+        for (auto it = topDownPathToSource.rbegin(); it != topDownPathToSource.rend(); ++it)
         {
             xref_ptr<CUIElement>& currentElement = *it;
             if (bIgnoreVisibility || ((currentElement != nullptr) && currentElement->IsHitTestVisible()))
