@@ -9119,7 +9119,8 @@ _Check_return_ HRESULT CCoreServices::CleanupDeviceRelatedResources(_In_ bool cl
 #endif
 
     // Cleanup all the dictionaries on core.
-    if (m_pDeploymentTree != nullptr)
+    // The application is null when its constructor pumps messages and the display turns off or on meanwhile.
+    if (m_pDeploymentTree != nullptr && m_pDeploymentTree->GetApplicationObjectForResourceLookup() != nullptr)
     {
         m_pDeploymentTree->GetApplicationObjectForResourceLookup()->CleanupDeviceRelatedResourcesRecursive(cleanupDComp);
     }
