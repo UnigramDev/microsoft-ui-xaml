@@ -419,8 +419,7 @@ RadioButton::UpdateRadioButtonGroup()
         IFC_RETURN(DXamlCore::GetCurrent()->TryGetPeer(spParent, dxamlPeer.ReleaseAndGetAddressOf()));
         if (!dxamlPeer)
         {
-            // The peer of a detached root may already be pending deletion, where GetPeer would fail the IsChecked set.
-            IFC_RETURN(DXamlCore::GetCurrent()->TryGetOrCreatePeer(spParent, dxamlPeer.ReleaseAndGetAddressOf()));
+            IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(spParent, dxamlPeer.ReleaseAndGetAddressOf()));
             IFC_RETURN(GetGroupName(&groupNameExists, &groupName));
             IFC_RETURN(GetParentForGroup(groupNameExists, this, spParent.ReleaseAndGetAddressOf()));
         }
