@@ -41,6 +41,11 @@ namespace CValueUtil
     UINT64 GetValueOrAddressAsUINT64(
         _In_ const CValue& value);
 
+    // Whether the value is a valueIInspectable that boxes a plain value, such as a boolean or an enum. False for an
+    // object, and for an array of objects.
+    bool IsBoxedValue(
+        _In_ const CValue& value);
+
     // If value held is valueObject or valueIInspectable, decrement ref-count if it's owned.  For other types noop.
     void ReleaseRefAndDropObjectOwnership(
         _Inout_ CValue& value);

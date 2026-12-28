@@ -181,6 +181,33 @@ UINT64 CValueUtil::GetValueOrAddressAsUINT64(
     }
 }
 
+bool CValueUtil::IsBoxedValue(
+    _In_ const CValue& value)
+{
+    if (value.GetType() != valueIInspectable)
+    {
+        return false;
+    }
+
+    ctl::ComPtr<IInspectable> valueAsIInspectable = value.AsIInspectable();
+    if (!valueAsIInspectable)
+    {
+        return false;
+    }
+
+    ctl::ComPtr<wf::IPropertyValue> propertyValue = valueAsIInspectable.AsOrNull<wf::IPropertyValue>();
+    if (!propertyValue)
+    {
+        return false;
+    }
+
+    wf::PropertyType type = wf::PropertyType_Empty;
+    return SUCCEEDED(propertyValue->get_Type(&type))
+        && type != wf::PropertyType_Empty
+        && type != wf::PropertyType_Inspectable
+        && type != wf::PropertyType_InspectableArray;
+}
+
 void CValueUtil::ReleaseRefAndDropObjectOwnership(
     _Inout_ CValue& value)
 {

@@ -2638,7 +2638,9 @@ _Check_return_ HRESULT CDependencyObject::SetEffectiveValueInSparseStorage(_In_ 
         // Check if we need to protect the new reference's peer.
         newValueNeedsCaching = ShouldTrackWithPeerReferenceToProperty(args.m_pDP, sparseEntry->second.value, sparseEntry->second.IsSetByStyle());
 
-        if (newValueNeedsCaching)
+        // A boxed value refers to nothing, so a strong reference can't make a cycle. Without one, the garbage
+        // collector can free the box while it's still stored here.
+        if (newValueNeedsCaching && !CValueUtil::IsBoxedValue(sparseEntry->second.value))
         {
             // TODO: Remove this hack once we have proper lifetime semantics in the core.
             // Remove the strong reference that the above CopyConverted call made on the core side, because we will
